@@ -1,0 +1,31 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.atomno-mcp/mcp-oktmo-reference-check",
+  "title": "mcp-oktmo-reference-check",
+  "description": "Compare OKTMO codes and names across two Rosstat snapshots with source records.",
+  "repository": {
+    "url": "https://github.com/atomno-mcp/mcp-oktmo-reference-check",
+    "source": "github"
+  },
+  "version": "0.1.0",
+  "packages": [
+    {
+      "registryType": "pypi",
+      "registryBaseUrl": "https://pypi.org",
+      "identifier": "atomno-mcp-oktmo-reference-check",
+      "version": "0.1.0",
+      "runtimeHint": "uvx",
+      "transport": {
+        "type": "stdio"
+      },
+      "environmentVariables": [
+        {
+          "name": "MCP_OKTMO_REFERENCE_CHECK_API_KEY",
+          "description": "Atomno API key with access to this service.",
+          "isRequired": true,
+          "isSecret": true
+        }
+      ]
+    }
+  ]
+}
