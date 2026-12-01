@@ -52,7 +52,12 @@ mcp.tool(describe_contract, annotations={"readOnlyHint": True, "openWorldHint": 
 mcp.tool(
     compare_oktmo_reference,
     output_schema=AccountedResult.model_json_schema(),
-    annotations={"readOnlyHint": False, "destructiveHint": False, "openWorldHint": True},
+    annotations={
+        "readOnlyHint": False,
+        "destructiveHint": False,
+        "idempotentHint": False,
+        "openWorldHint": True,
+    },
 )
 
 

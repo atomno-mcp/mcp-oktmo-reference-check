@@ -86,11 +86,26 @@ class ClassifierKey(WireModel):
 class ReferenceEntry(WireModel):
     """Запись из сравниваемого справочника пользователя."""
 
-    internal_id: Annotated[str, Field(min_length=1, max_length=128)]
+    internal_id: Annotated[
+        str,
+        Field(min_length=1, max_length=128, description="Уникальный ID строки вашего справочника."),
+    ]
     code: OktmoCode
-    stored_name: Annotated[str, Field(min_length=1, max_length=2048)]
-    stored_version: OktmoVersion
-    classifier_key: ClassifierKey | SkipJsonSchema[None] = None
+    stored_name: Annotated[
+        str,
+        Field(
+            min_length=1, max_length=2048, description="Наименование, сохранённое у этой строки."
+        ),
+    ]
+    stored_version: Annotated[
+        OktmoVersion, Field(description="Выпуск, которому соответствует сохранённое наименование.")
+    ]
+    classifier_key: Annotated[
+        ClassifierKey | SkipJsonSchema[None],
+        Field(
+            description="Точный составной ключ строки Росстата, если он известен. Поле можно опустить."
+        ),
+    ] = None
 
     @field_validator("internal_id", "stored_name")
     @classmethod
@@ -121,10 +136,25 @@ class ReferenceEntry(WireModel):
 class QueryRequest(WireModel):
     """Тело запроса услуги сверки ОКТМО."""
 
-    schema_version: Literal["oktmo-delivery-request/v1"]
-    before_version: Literal["20260901T1609"]
-    after_version: Literal["20261001T1110"]
-    entries: Annotated[list[ReferenceEntry], Field(min_length=1, max_length=MAX_ENTRIES)]
+    schema_version: Annotated[
+        Literal["oktmo-delivery-request/v1"], Field(description="Версия формата запроса сверки.")
+    ]
+    before_version: Annotated[
+        Literal["20260901T1609"],
+        Field(description="Ранний выпуск Росстата от 1 сентября 2026 года."),
+    ]
+    after_version: Annotated[
+        Literal["20261001T1110"],
+        Field(description="Поздний выпуск Росстата от 1 октября 2026 года."),
+    ]
+    entries: Annotated[
+        list[ReferenceEntry],
+        Field(
+            min_length=1,
+            max_length=MAX_ENTRIES,
+            description="Строки справочника для сверки. У каждой свой internal_id.",
+        ),
+    ]
 
     @field_validator("entries")
     @classmethod

@@ -1,7 +1,10 @@
 """Инструменты MCP для сервиса ATOMNO."""
 
+from typing import Annotated
+
 from fastmcp import Context
 from fastmcp.tools import ToolResult
+from pydantic import Field
 
 from .client import QUERY_PATH, DeliveryClient
 from .config import ENV_PREFIX, MAX_REQUEST_BYTES
@@ -43,9 +46,26 @@ async def describe_contract() -> ContractDescription:
 
 
 async def compare_oktmo_reference(
-    request: QueryRequest, ctx: Context, idempotency_key: IdempotencyKey | None = None
+    request: Annotated[
+        QueryRequest, Field(description="Фиксированная пара выпусков и строки вашего справочника.")
+    ],
+    ctx: Context,
+    idempotency_key: Annotated[
+        IdempotencyKey | None,
+        Field(description="UUIDv4 исходной операции для повтора. По умолчанию создаётся новый."),
+    ] = None,
 ) -> ToolResult:
-    """Сверить записи собственного справочника с двумя выпусками ОКТМО. Успешный новый запрос учитывается по ключу."""
+    """Сверить до 100 записей собственного справочника с двумя фиксированными выпусками ОКТМО.
+
+    Передайте внутренний ID, код, сохранённое название и версию каждой строки.
+    Пару выпусков Росстата вернёт describe_contract. Ответ показывает совпадения,
+    изменённые поля, отсутствие или неоднозначность и причины ручной проверки.
+    Код-преемник и налоговые последствия проверяют отдельно.
+
+    Требуется API-ключ. Новая успешная операция расходует квоту API. Для получения
+    сохранённого результата без нового списания повторите тот же запрос с прежним
+    idempotency_key, API-ключом и API-хостом.
+    """
     client: DeliveryClient = ctx.lifespan_context["client"]
     result = await client.query(request, idempotency_key)
     return ToolResult(structured_content=result.model_dump(mode="json", exclude_unset=True))

@@ -35,7 +35,15 @@ async def test_discovery_and_exact_replay(body, response):
         async with Client(mcp) as client:
             tools = {tool.name: tool for tool in await client.list_tools()}
             assert set(tools) == {TOOL, "describe_contract"}
-            assert set(tools[TOOL].inputSchema["properties"]) == {"request", "idempotency_key"}
+            inputs = tools[TOOL].inputSchema["properties"]
+            assert set(inputs) == {"request", "idempotency_key"}
+            assert all(field["description"] for field in inputs.values())
+            request_fields = inputs["request"]["properties"]
+            entry_fields = request_fields["entries"]["items"]["properties"]
+            assert all(
+                entry_fields[name]["description"]
+                for name in ("internal_id", "stored_name", "stored_version")
+            )
             assert tools[TOOL].outputSchema["type"] == "object"
             info = (await client.call_tool("describe_contract")).structured_content
             assert info["path"] == QUERY_PATH
