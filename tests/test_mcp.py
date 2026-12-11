@@ -36,7 +36,8 @@ async def test_discovery_and_exact_replay(body, response):
             tools = {tool.name: tool for tool in await client.list_tools()}
             assert set(tools) == {TOOL, "describe_contract"}
             inputs = tools[TOOL].inputSchema["properties"]
-            assert set(inputs) == {"request", "idempotency_key"}
+            assert set(inputs) == {"request", "idempotency_key", "billing_source"}
+            assert "billing_source" not in tools[TOOL].inputSchema["required"]
             assert all(field["description"] for field in inputs.values())
             request_fields = inputs["request"]["properties"]
             entry_fields = request_fields["entries"]["items"]["properties"]
@@ -51,10 +52,15 @@ async def test_discovery_and_exact_replay(body, response):
             assert info["after_version"] == AFTER_VERSION
             assert info["max_request_bytes"] == 65_536
             assert len(api.calls) == 0
+            invalid = await client.call_tool(
+                TOOL, {"request": body, "billing_source": "subscription"}, raise_on_error=False
+            )
+            assert invalid.is_error and len(api.calls) == 0
             reversed_body = dict(reversed(list(body.items())))
+            selector = {"idempotency_key": operation, "billing_source": "package"}
             for args in (
-                {"request": body, "idempotency_key": operation},
-                {"request": reversed_body, "idempotency_key": operation},
+                {"request": body, **selector},
+                {"request": reversed_body, **selector},
                 {"request": body},
             ):
                 result = await client.call_tool(TOOL, args)
@@ -67,6 +73,9 @@ async def test_discovery_and_exact_replay(body, response):
         assert first.headers.get_list("X-API-Key") == [KEY]
         assert first.headers.get_list("Idempotency-Key") == [operation]
         assert replay.headers.get_list("Idempotency-Key") == [operation]
+        assert first.headers.get_list("X-Atomno-Billing-Source") == ["package"]
+        assert replay.headers.get_list("X-Atomno-Billing-Source") == ["package"]
+        assert "X-Atomno-Billing-Source" not in fresh.headers
         assert UUID(fresh.headers["Idempotency-Key"]).version == 4
         assert fresh.headers["Idempotency-Key"] != operation
         assert "Authorization" not in first.headers

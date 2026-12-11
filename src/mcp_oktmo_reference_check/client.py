@@ -3,6 +3,7 @@
 import asyncio
 import json
 import re
+from typing import Literal
 from uuid import uuid4
 
 import httpx
@@ -24,7 +25,11 @@ class DeliveryClient:
         self.http_client = http_client
 
     async def query(
-        self, request: QueryRequest, idempotency_key: IdempotencyKey | None
+        self,
+        request: QueryRequest,
+        idempotency_key: IdempotencyKey | None,
+        *,
+        billing_source: Literal["package"] | None = None,
     ) -> AccountedResult:
         try:
             # Сервер связывает операцию с SHA256 тела; порядок полей при повторе стабилен.
@@ -46,17 +51,20 @@ class DeliveryClient:
             raise McpToolError(f"Некорректный формат ключа в {ENV_PREFIX}_API_KEY.")
 
         operation_id = idempotency_key or str(uuid4())
+        headers = {
+            "Accept": "application/json",
+            "Content-Type": "application/json",
+            "X-API-Key": api_key,
+            "Idempotency-Key": operation_id,
+        }
+        if billing_source is not None:
+            headers["X-Atomno-Billing-Source"] = billing_source
         try:
             async with asyncio.timeout(TOTAL_TIMEOUT_SECONDS):
                 response = await self.http_client.post(
                     QUERY_PATH,
                     content=body,
-                    headers={
-                        "Accept": "application/json",
-                        "Content-Type": "application/json",
-                        "X-API-Key": api_key,
-                        "Idempotency-Key": operation_id,
-                    },
+                    headers=headers,
                 )
         except (httpx.TimeoutException, TimeoutError):
             raise operation_error(
